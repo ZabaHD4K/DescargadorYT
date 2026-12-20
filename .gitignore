@@ -14,6 +14,6 @@ _YTDownloader4k_update.exe
 # Plataforma local de prototipos de diseño (solo pruebas, no se versiona)
 prototipos/
 
-# Dependencias del frontend Electron (desktop/)
+# Dependencias del frontend Electron (desktop/). El package-lock.json SÍ se
+# versiona: fija las versiones exactas de electron/electron-builder en CI.
 node_modules/
-package-lock.json

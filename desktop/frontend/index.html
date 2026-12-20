@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP: solo nuestro código, el backend local (puerto variable) y miniaturas de YouTube -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src http://127.0.0.1:* ws://127.0.0.1:*; img-src 'self' data: https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com" />
   <title>YTDownloader4K</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -75,6 +78,7 @@
       </div>
       <p id="pct" class="pct">0%</p>
       <p id="detalle" class="detalle"></p>
+      <button id="cancel" class="cancelar oculto">Cancel</button>
     </section>
   </main>
 

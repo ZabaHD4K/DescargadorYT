@@ -1,7 +1,20 @@
 // Frontend real: habla con el backend Python local (FastAPI) por HTTP y
-// recibe el progreso de descarga por WebSocket.
-const API = "http://127.0.0.1:8765";
+// recibe el progreso de descarga por WebSocket. Puerto y token los decide el
+// proceso main y llegan por la query de index.html.
+const QUERY = new URLSearchParams(location.search);
+let PORT = QUERY.get("port") || "8765";
+let TOKEN = QUERY.get("token") || "";
+const api = () => `http://127.0.0.1:${PORT}`;
 const $ = (id) => document.getElementById(id);
+
+async function llamar(ruta, cuerpo) {
+  const r = await fetch(api() + ruta, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-YTD4K-Token": TOKEN },
+    body: JSON.stringify(cuerpo || {}),
+  });
+  return r.json();
+}
 
 // barra de título custom
 $("tb-min").addEventListener("click", () => window.wctl.minimizar());
@@ -19,40 +32,77 @@ function estado(msg, tipo) {
   e.className = "estado" + (tipo ? " " + tipo : "");
 }
 
+function etiquetaAltura(h) {
+  return h >= 4320 ? "8K" : h >= 2160 ? "4K" : h + "p";
+}
+
+function finDescarga() {
+  descargando = false;
+  $("dl").classList.remove("quieto");
+  $("cancel").classList.add("oculto");
+}
+
 // ── WebSocket de progreso (reconecta solo) ──
+let ws = null;
 function conectarWS() {
-  const ws = new WebSocket(`ws://127.0.0.1:8765/ws`);
+  try { if (ws) { ws.onclose = null; ws.close(); } } catch {}
+  ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${encodeURIComponent(TOKEN)}`);
   ws.onmessage = (ev) => manejarProgreso(JSON.parse(ev.data));
   ws.onclose = () => setTimeout(conectarWS, 1500);
 }
 conectarWS();
 
+// pintado de la barra coalescido a un frame: el backend ya limita los eventos
+// a ~10/s, pero así nunca forzamos más de un layout por frame
+let progresoPendiente = null;
+function pintarProgreso() {
+  const m = progresoPendiente;
+  progresoPendiente = null;
+  if (!m) return;
+  const frac = Math.max(0, Math.min(100, m.pct)) / 100;
+  $("fill").style.width = `calc((100% - 6px) * ${frac})`;
+  $("knob").style.left = `calc(3px + (100% - 6px) * ${frac})`;
+  $("pct").textContent = m.pct.toFixed(0) + "%";
+  let det = `${seleccion ? seleccion.label : ""} · ${m.speed} MB/s`;
+  if (m.eta) det += ` · ETA ${m.eta}s`;
+  $("detalle").textContent = det;
+}
+
 function manejarProgreso(m) {
-  const track = document.querySelector(".track");
+  if (m.status === "sync") {
+    // al (re)conectar el WS: si creíamos estar descargando y el backend ya no
+    // lo está, recuperamos el evento final que nos perdimos (o lo damos por
+    // interrumpido si el backend se reinició)
+    if (descargando && !m.downloading) {
+      const final = ["done", "error", "blocked", "cancelled"];
+      if (m.last && final.includes(m.last.status)) manejarProgreso(m.last);
+      else { finDescarga(); $("pct").textContent = "✗ Interrupted"; $("detalle").textContent = ""; }
+    }
+    return;
+  }
   if (m.status === "downloading") {
     $("progreso").classList.remove("oculto");
-    const ancho = track.clientWidth - 6;
-    $("fill").style.width = (ancho * m.pct) / 100 + "px";
-    $("knob").style.left = 3 + (ancho * m.pct) / 100 + "px";
-    $("pct").textContent = m.pct.toFixed(0) + "%";
-    let det = `${seleccion ? seleccion.label : ""} · ${m.speed} MB/s`;
-    if (m.eta) det += ` · ETA ${m.eta}s`;
-    $("detalle").textContent = det;
+    $("cancel").classList.remove("oculto");
+    const primero = !progresoPendiente;
+    progresoPendiente = m;
+    if (primero) requestAnimationFrame(pintarProgreso);
   } else if (m.status === "processing") {
+    $("cancel").classList.add("oculto"); // ffmpeg no se puede interrumpir limpio
     $("pct").textContent = "Processing…";
     $("detalle").textContent = "merging / converting with ffmpeg";
   } else if (m.status === "done") {
-    descargando = false;
-    $("dl").classList.remove("quieto");
-    const ancho = track.clientWidth - 6;
-    $("fill").style.width = ancho + "px";
-    $("knob").style.left = 3 + ancho + "px";
+    finDescarga();
+    $("fill").style.width = "calc(100% - 6px)";
+    $("knob").style.left = "calc(100% - 3px)";
     $("pct").textContent = "✓ Complete";
     $("pct").classList.add("fin");
     $("detalle").textContent = "saved to " + m.folder;
+  } else if (m.status === "cancelled") {
+    finDescarga();
+    $("pct").textContent = "Cancelled";
+    $("detalle").textContent = "";
   } else if (m.status === "blocked" || m.status === "error") {
-    descargando = false;
-    $("dl").classList.remove("quieto");
+    finDescarga();
     $("pct").textContent = "✗ Failed";
     $("detalle").textContent = "";
     estado(m.message, "error");
@@ -60,11 +110,15 @@ function manejarProgreso(m) {
 }
 
 // ── cargar vídeo (extracción real) ──
+$("url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("load").click(); });
+$("thumb-img").addEventListener("error", () => $("thumb-img").classList.add("sin"));
+
 $("load").addEventListener("click", async () => {
   const url = $("url").value.trim();
   if (!url) { estado("Please enter a YouTube URL.", "error"); return; }
 
   const btn = $("load");
+  if (btn.disabled) return;
   btn.disabled = true;
   estado("");
   let segundos = 0;
@@ -75,16 +129,12 @@ $("load").addEventListener("click", async () => {
   }, 1000);
 
   try {
-    const r = await fetch(API + "/api/load", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
-    });
-    const datos = await r.json();
+    const datos = await llamar("/api/load", { url });
     if (datos.error) { estado(datos.error, "error"); return; }
 
     urlActual = url;
     // tarjeta de vídeo
+    $("thumb-img").classList.remove("sin");
     $("thumb-img").src = datos.thumbnail;
     $("dur").textContent = datos.duration;
     $("titulo").textContent = datos.title;
@@ -96,7 +146,7 @@ $("load").addEventListener("click", async () => {
     const chips = $("chips");
     chips.innerHTML = "";
     const opciones = [
-      ...datos.top.map((f) => ({ ...f, texto: f.height >= 2160 ? "4K" : f.height + "p" })),
+      ...datos.top.map((f) => ({ ...f, texto: etiquetaAltura(f.height) })),
       { format_id: "mp3", height: 0, label: "MP3", texto: "MP3" },
     ];
     opciones.forEach((op, i) => {
@@ -135,31 +185,59 @@ $("dl").addEventListener("click", async () => {
   $("pct").classList.remove("fin");
   $("pct").textContent = "0%";
   $("detalle").textContent = "starting…";
+  $("fill").style.width = "0";
+  $("knob").style.left = "3px";
+  $("cancel").disabled = false;
+  $("cancel").textContent = "Cancel";
   estado("");
 
   try {
-    const r = await fetch(API + "/api/download", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        url: urlActual,
-        format_id: seleccion.format_id,
-        height: seleccion.height || null,
-        ratelimit: null,
-      }),
+    const datos = await llamar("/api/download", {
+      url: urlActual,
+      format_id: seleccion.format_id,
+      height: seleccion.height || null,
+      ratelimit: null,
     });
-    const datos = await r.json();
     if (datos.error) {
-      descargando = false;
-      $("dl").classList.remove("quieto");
+      finDescarga();
+      $("progreso").classList.add("oculto");
       estado(datos.error, "error");
     }
   } catch (e) {
-    descargando = false;
-    $("dl").classList.remove("quieto");
+    finDescarga();
+    $("progreso").classList.add("oculto");
     estado("Backend not reachable.", "error");
   }
 });
+
+// ── cancelar descarga ──
+$("cancel").addEventListener("click", async () => {
+  if (!descargando) return;
+  $("cancel").disabled = true;
+  $("cancel").textContent = "Cancelling…";
+  try {
+    const r = await llamar("/api/cancel");
+    if (r.error) { estado(r.error, "error"); $("cancel").disabled = false; $("cancel").textContent = "Cancel"; }
+  } catch {
+    $("cancel").disabled = false;
+    $("cancel").textContent = "Cancel";
+  }
+});
+
+// ── estado del backend (crash / relanzado) ──
+if (window.backend) {
+  window.backend.onEstado((d) => {
+    if (d.estado === "caido") {
+      estado("The download engine stopped unexpectedly, restarting…", "error");
+    } else if (d.estado === "listo") {
+      PORT = String(d.port); TOKEN = d.token || "";
+      conectarWS(); // el 'sync' del WS resincroniza la descarga en curso
+      estado("");
+    } else if (d.estado === "muerto") {
+      estado("The download engine could not be restarted. Please reopen the app.", "error");
+    }
+  });
+}
 
 // ── banner de actualización interactivo ──
 let updEstado = "idle"; // idle -> disponible -> descargando -> listo
@@ -185,6 +263,9 @@ function updRender(datos) {
     txt.textContent = "Update ready ✓";
     btn.textContent = "Restart";
     btn.disabled = false;
+  } else if (datos.tipo === "ocupado") {
+    txt.textContent = "Finish the current download first";
+    setTimeout(() => { if (updEstado === "listo") txt.textContent = "Update ready ✓"; }, 4000);
   } else if (datos.tipo === "error") {
     updEstado = "idle";
     txt.textContent = "Update failed — will retry on next launch";
@@ -205,8 +286,8 @@ $("upd-btn").addEventListener("click", () => {
 // demo=1: carga un vídeo real y cambia a oscuro (screenshots claro+oscuro)
 // demo=2: flujo completo para el GIF — carga, selecciona y descarga de verdad
 // simulación del banner de update para verificación visual en dev:
-// npx electron . -- (con ?updtest=1) recorre disponible→descarga→listo sin red
-if (new URLSearchParams(location.search).get("updtest") === "1") {
+// PROTO_UPDTEST=1 (query updtest=1) recorre disponible→descarga→listo sin red
+if (QUERY.get("updtest") === "1") {
   window.SIM_UPD = () => {
     let p = 0;
     const t = setInterval(() => {
@@ -219,7 +300,7 @@ if (new URLSearchParams(location.search).get("updtest") === "1") {
   setTimeout(() => $("upd-btn").click(), 2200); // pulsa Install solo
 }
 
-const DEMO = new URLSearchParams(location.search).get("demo");
+const DEMO = QUERY.get("demo");
 if (DEMO === "1" || DEMO === "2") {
   // demo 1 (screenshots): vídeo corto. demo 2 (GIF): vídeo grande para que
   // la barra de progreso se aprecie varios segundos con velocidad y ETA.
