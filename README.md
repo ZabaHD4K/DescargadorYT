@@ -3,15 +3,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![yt-dlp](https://img.shields.io/badge/powered%20by-yt--dlp-red)](https://github.com/yt-dlp/yt-dlp)
-[![Version](https://img.shields.io/badge/version-2.0.2--beta-blue)](https://github.com/ZabaHD4K/DescargadorYT/releases/tag/v2.0.2)
+[![Version](https://img.shields.io/badge/version-2.1.0--beta-blue)](https://github.com/ZabaHD4K/DescargadorYT/releases/tag/v2.1.0)
 
 Download YouTube videos up to 4K or extract MP3 audio — with a beautiful, modern desktop app.
 
-> **🆕 What's New in v2.0:**
-> ✅ **All-new neumorphic interface** — soft modern design, light & dark mode, real thumbnails
-> ✅ **One-click updates** — a banner tells you when there's a new version; install with live progress and restart, done
-> ✅ **New architecture** — local Python engine (FastAPI + yt-dlp) + Electron UI, real-time progress over WebSocket
-> ✅ Same trusted download engine: up to 4K, MKV merge, 192 kbps MP3
+> **🆕 What's New in v2.1:**
+> ✅ **Cancel button** — stop a download mid-way, partial files are cleaned up
+> ✅ **Clear error messages** — private, removed, age-restricted, region-locked, playlist or offline, said in plain words
+> ✅ **Safer quitting** — the app asks before closing or updating while a download is running
+> ✅ **Hardened local engine** — per-session token, no more frozen UI on slow YouTube answers, auto-restart if the engine dies
+> ✅ Fresh yt-dlp (2026.12) and Electron 45.8 under the hood
 >
 > [View Full Changelog](CHANGELOG.md)
 
@@ -19,11 +20,11 @@ Download YouTube videos up to 4K or extract MP3 audio — with a beautiful, mode
 
 ## 📥 Download
 
-### **[⬇️ Download YTDownloader4K Installer (Windows)](https://github.com/ZabaHD4K/DescargadorYT/releases/download/v2.0.2/YTDownloader4K-Setup-2.0.2.exe)**
+### **[⬇️ Download YTDownloader4K Installer (Windows)](https://github.com/ZabaHD4K/DescargadorYT/releases/download/v2.1.0/YTDownloader4K-Setup-2.1.0.exe)**
 
 **One-click install • Windows 10/11 • Auto-updates itself**
 
-[Release notes](https://github.com/ZabaHD4K/DescargadorYT/releases/tag/v2.0.2) · [Run from source](#-running-from-source)
+[Release notes](https://github.com/ZabaHD4K/DescargadorYT/releases/tag/v2.1.0) · [Run from source](#-running-from-source)
 
 <br>
 
@@ -43,6 +44,7 @@ Download YouTube videos up to 4K or extract MP3 audio — with a beautiful, mode
 - 🎯 **Smart quality picker**: the two best resolutions of each video + MP3, one tap away
 - 🖼️ **Video preview**: real thumbnail, title, channel and duration before downloading
 - 📉 **Live progress**: real-time percentage, speed and ETA streamed from the engine
+- ⏹️ **Cancel anytime**: stop a download with one click, no leftover files
 - 🎵 **Audio extraction**: high-quality 192 kbps MP3
 - 🔄 **Silent auto-updates**: downloads in the background, applies on next launch
 - 💾 **Smart downloads**: straight to your Downloads folder, resolution in the filename
@@ -81,7 +83,7 @@ FFmpeg is downloaded automatically on first run (one-time setup, a few seconds).
 
 ## 💻 Installation
 
-1. **[Download the installer](https://github.com/ZabaHD4K/DescargadorYT/releases/download/v2.0.2/YTDownloader4K-Setup-2.0.2.exe)**
+1. **[Download the installer](https://github.com/ZabaHD4K/DescargadorYT/releases/download/v2.1.0/YTDownloader4K-Setup-2.1.0.exe)**
 2. Windows SmartScreen may warn about an unknown publisher (the app is unsigned) → **More info → Run anyway**
 3. Installs in seconds — no admin rights needed — and opens automatically
 

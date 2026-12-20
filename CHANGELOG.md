@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.1.0] - 2026-12-20
+
+### ✨ Added
+- **Cancelar descarga**: botón Cancel bajo la barra de progreso; el backend aborta yt-dlp
+  y borra los `.part` (no disponible durante el merge/conversión de ffmpeg).
+- **Cierre seguro**: si cierras la app o pulsas Restart del updater con una descarga en
+  curso, se pide confirmación (y la update espera a que termine).
+- **Mensajes de error claros** (vídeo privado, no disponible, edad, región, playlist,
+  sin red, rate-limit…) en vez del texto crudo de yt-dlp.
+- Enter en el campo de URL carga el vídeo; etiqueta 8K para vídeos ≥ 4320p.
+
+### 🐛 Fixed
+- El timeout de extracción (90 s) bloqueaba todo el backend hasta que YouTube respondía.
+- El emisor de progreso por WebSocket podía morir en silencio si la UI reconectaba en
+  mitad de una descarga; y si se perdía el evento final la UI quedaba bloqueada
+  (ahora el WebSocket resincroniza el estado al reconectar).
+- El log del motor en `%TEMP%` crecía sin límite (barra de progreso de yt-dlp + sin rotación).
+- Si el motor local muere en mitad de la sesión, Electron lo relanza y avisa en la UI.
+
+### 🔒 Security
+- El motor local exige un token aleatorio por sesión y solo acepta el origen de la app:
+  ninguna web abierta en el navegador puede lanzar descargas contra `127.0.0.1`.
+- Content-Security-Policy en la interfaz.
+
+### 🔧 Changed
+- Puerto del motor elegido libre (8765 si está disponible) en vez de fijo.
+- Progreso limitado a ~10 eventos/s y pintado por frame (menos CPU durante la descarga).
+- FastAPI `lifespan` en vez del `on_event` obsoleto; dependencias del backend pineadas y
+  `package-lock.json` versionado para builds reproducibles. yt-dlp 2026.12.12,
+  FastAPI 0.168, uvicorn 0.58, Electron 45.8.
+
+---
+
 ## [2.0.2] - 2026-11-09
 
 ### ✨ Added
